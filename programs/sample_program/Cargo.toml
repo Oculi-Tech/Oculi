@@ -1,7 +1,7 @@
 [package]
 name = "sample_program"
 version = "0.1.0"
-description = "Created with Anchor"
+description = "Benchmark program: measures compute units consumed by msg! vs sol_log!"
 edition = "2021"
 
 [lib]
@@ -22,8 +22,11 @@ custom-panic = []
 
 [dependencies]
 anchor-lang = "0.30.1"
-soltrace = { path = "../../soltrace" }
+soltrace = { path = "../../crates/soltrace" }
 
 
 [lints.rust]
-unexpected_cfgs = { level = "warn", check-cfg = ['cfg(target_os, values("solana"))'] }
+unexpected_cfgs = { level = "warn", check-cfg = [
+    'cfg(target_os, values("solana"))',
+    'cfg(feature, values("anchor-debug", "custom-heap", "custom-panic"))',
+] }
