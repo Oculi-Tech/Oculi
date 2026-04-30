@@ -1,7 +1,7 @@
 [workspace]
 members = [
     "crates/soltrace",
-    "programs/sample_program",
+    "programs/benchmark",
     "examples/token_swap",
 ]
 resolver = "2"

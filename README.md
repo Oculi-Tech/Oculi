@@ -24,7 +24,7 @@ SolTrace sol_log!    781 CU
 Savings            10305 CU  (92.96%)
 ```
 
-**Methodology.** Two instructions are defined in `programs/sample_program`: one calls `msg!` with the amount and user formatted as a string; the other calls `sol_log!` with the same values serialized into a `SwapExecuted` struct. Both instructions are submitted in separate transactions to a local validator. Compute units are read from `getTransaction` on each confirmed signature. The TypeScript test suite in `tests/soltrace_workspace.ts` runs the benchmark and also decodes the emitted event to verify the payload round-trips correctly.
+**Methodology.** Two instructions are defined in `programs/benchmark`: one calls `msg!` with the amount and user formatted as a string; the other calls `sol_log!` with the same values serialized into a `SwapExecuted` struct. Both instructions are submitted in separate transactions to a local validator. Compute units are read from `getTransaction` on each confirmed signature. The TypeScript test suite in `tests/soltrace_workspace.ts` runs the benchmark and also decodes the emitted event to verify the payload round-trips correctly.
 
 To reproduce locally:
 
@@ -33,8 +33,8 @@ To reproduce locally:
 solana-test-validator --reset
 
 # terminal 2
-cargo build-sbf --manifest-path programs/sample_program/Cargo.toml
-solana program deploy target/deploy/sample_program.so
+cargo build-sbf --manifest-path programs/benchmark/Cargo.toml
+solana program deploy target/deploy/benchmark.so
 yarn install
 env ANCHOR_PROVIDER_URL=http://localhost:8899 \
     ANCHOR_WALLET=~/.config/solana/id.json \

@@ -6,7 +6,7 @@ resolution = true
 skip-lint = false
 
 [programs.localnet]
-sample_program = "Bhf9E7kVVCavZHoy38hCB9vRMRDDSESRXVhDpRvAPErx"
+benchmark = "Bhf9E7kVVCavZHoy38hCB9vRMRDDSESRXVhDpRvAPErx"
 
 [registry]
 url = "https://api.apr.dev"

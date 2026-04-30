@@ -1,12 +1,13 @@
 [package]
-name = "sample_program"
+name = "benchmark"
 version = "0.1.0"
-description = "Benchmark program: measures compute units consumed by msg! vs sol_log!"
+description = "On-chain benchmark: measures compute units consumed by msg! vs sol_log!"
 edition = "2021"
+publish = false
 
 [lib]
 crate-type = ["cdylib", "lib"]
-name = "sample_program"
+name = "benchmark"
 
 [features]
 default = []
@@ -19,11 +20,9 @@ anchor-debug = []
 custom-heap = []
 custom-panic = []
 
-
 [dependencies]
 anchor-lang = "0.30.1"
 soltrace = { path = "../../crates/soltrace" }
-
 
 [lints.rust]
 unexpected_cfgs = { level = "warn", check-cfg = [

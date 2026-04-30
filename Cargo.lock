@@ -369,6 +369,14 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "9d297deb1925b89f2ccc13d7635fa0714f12c87adce1c75356b39ca9b7178567"
 
 [[package]]
+name = "benchmark"
+version = "0.1.0"
+dependencies = [
+ "anchor-lang",
+ "soltrace",
+]
+
+[[package]]
 name = "bincode"
 version = "1.3.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1437,14 +1445,6 @@ name = "rustversion"
 version = "1.0.22"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "b39cdef0fa800fc44525c84ccb54a029961a8215f9619753635a9c0d2538d46d"
-
-[[package]]
-name = "sample_program"
-version = "0.1.0"
-dependencies = [
- "anchor-lang",
- "soltrace",
-]
 
 [[package]]
 name = "scopeguard"
