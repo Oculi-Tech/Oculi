@@ -141,7 +141,7 @@ Full documentation: **[docs.rs/oculi](https://docs.rs/oculi)**.
 
 ## Contributing
 
-Issues and PRs welcome at [github.com/Argus-surf/Argus](https://github.com/Argus-surf/Argus). Run `cargo fmt` and `cargo clippy -- -D warnings` before opening a PR — CI enforces both.
+Issues and PRs welcome at [github.com/Oculi-logs/Oculi](https://github.com/Oculi-logs/Oculi). Run `cargo fmt` and `cargo clippy -- -D warnings` before opening a PR — CI enforces both.
 
 ## License
 
