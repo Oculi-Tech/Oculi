@@ -1,10 +1,10 @@
-//! Argus — structured, Borsh-serialized Anchor events for Solana programs.
+//! Oculi — structured, Borsh-serialized Anchor events for Solana programs.
 //!
 //! ## Why this exists
 //!
 //! Solana programs rely on `msg!` for observability, but `msg!` performs string
 //! formatting on-chain. For a swap instruction logging an amount and a pubkey,
-//! `msg!` costs roughly 11,000 CU. Argus replaces that with a single
+//! `msg!` costs roughly 11,000 CU. Oculi replaces that with a single
 //! `emit!` call over a Borsh-serialized struct, cutting the same log entry to
 //! ~781 CU — a 92.96% reduction.
 //!
@@ -15,7 +15,7 @@
 //!
 //! ```rust,ignore
 //! use anchor_lang::prelude::*;
-//! use argus::{log_info, log_warn};
+//! use oculi::{log_info, log_warn};
 //!
 //! #[derive(AnchorSerialize, AnchorDeserialize)]
 //! pub struct SwapExecuted {
@@ -46,7 +46,7 @@ pub mod event;
 pub mod level;
 mod macros;
 
-pub use event::ArgusEvent;
+pub use event::OculiEvent;
 pub use level::LogLevel;
 
 /// Semi-private API used by the `log!` macro family.
@@ -55,7 +55,7 @@ pub use level::LogLevel;
 /// Do not call them directly.
 #[doc(hidden)]
 pub mod __private {
-    use super::ArgusEvent;
+    use super::OculiEvent;
 
     /// Emits `event` via Anchor's `emit!` infrastructure.
     ///
@@ -64,16 +64,16 @@ pub mod __private {
     /// by the macro before this function is even called.
     #[cfg(not(feature = "devnet-only"))]
     #[inline(always)]
-    pub fn emit_event(event: ArgusEvent) {
+    pub fn emit_event(event: OculiEvent) {
         anchor_lang::prelude::emit!(event);
     }
 
     /// No-op variant active when `devnet-only` feature is enabled.
     ///
-    /// The macro passes a fully constructed `ArgusEvent` here, but since
+    /// The macro passes a fully constructed `OculiEvent` here, but since
     /// this function is a no-op, LLVM eliminates the call and all upstream
     /// allocations during optimization.
     #[cfg(feature = "devnet-only")]
     #[inline(always)]
-    pub fn emit_event(_event: ArgusEvent) {}
+    pub fn emit_event(_event: OculiEvent) {}
 }

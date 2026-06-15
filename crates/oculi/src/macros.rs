@@ -2,10 +2,10 @@
 //!
 //! Import the macros you need:
 //! ```rust,ignore
-//! use argus::{log_info, log_warn, log_error};
+//! use oculi::{log_info, log_warn, log_error};
 //! ```
 
-/// Emits a structured [`ArgusEvent`](crate::ArgusEvent) with a
+/// Emits a structured [`OculiEvent`](crate::OculiEvent) with a
 /// Borsh-serialized payload.
 ///
 /// # Arguments
@@ -18,7 +18,7 @@
 /// # Serialization failure
 ///
 /// If Borsh serialization of `$payload` fails, a sentinel event with
-/// `event_name = "__argus_serialization_error"` and an empty payload is
+/// `event_name = "__oculi_serialization_error"` and an empty payload is
 /// emitted. The failure is observable off-chain without panicking on-chain.
 ///
 /// # devnet-only feature
@@ -32,7 +32,7 @@
 ///
 /// ```rust,ignore
 /// use anchor_lang::prelude::*;
-/// use argus::{log, LogLevel};
+/// use oculi::{log, LogLevel};
 ///
 /// #[derive(AnchorSerialize, AnchorDeserialize)]
 /// struct SwapExecuted { amount: u64 }
@@ -44,10 +44,10 @@ macro_rules! log {
     ($level:expr, $event_name:expr, $payload:expr) => {{
         let __result = anchor_lang::prelude::borsh::BorshSerialize::try_to_vec(&$payload);
         let __event = match __result {
-            Ok(__bytes) => $crate::ArgusEvent::new($level, $event_name, __bytes),
-            Err(_) => $crate::ArgusEvent::new(
+            Ok(__bytes) => $crate::OculiEvent::new($level, $event_name, __bytes),
+            Err(_) => $crate::OculiEvent::new(
                 $crate::LogLevel::Error,
-                "__argus_serialization_error",
+                "__oculi_serialization_error",
                 Vec::new(),
             ),
         };
@@ -55,7 +55,7 @@ macro_rules! log {
     }};
 }
 
-/// Emits an [`ArgusEvent`](crate::ArgusEvent) at
+/// Emits an [`OculiEvent`](crate::OculiEvent) at
 /// [`LogLevel::Debug`](crate::LogLevel::Debug).
 ///
 /// Use for internal state snapshots that are too verbose for production.
@@ -63,7 +63,7 @@ macro_rules! log {
 /// # Example
 ///
 /// ```rust,ignore
-/// use argus::log_debug;
+/// use oculi::log_debug;
 /// log_debug!("reserves_snapshot", ReservesSnapshot { token_a: 1000, token_b: 2000 });
 /// ```
 #[macro_export]
@@ -73,7 +73,7 @@ macro_rules! log_debug {
     };
 }
 
-/// Emits an [`ArgusEvent`](crate::ArgusEvent) at
+/// Emits an [`OculiEvent`](crate::OculiEvent) at
 /// [`LogLevel::Info`](crate::LogLevel::Info).
 ///
 /// Use for meaningful instruction milestones that indexers should consume.
@@ -81,7 +81,7 @@ macro_rules! log_debug {
 /// # Example
 ///
 /// ```rust,ignore
-/// use argus::log_info;
+/// use oculi::log_info;
 /// log_info!("swap_executed", SwapExecuted { amount: 500, user: ctx.accounts.user.key() });
 /// ```
 #[macro_export]
@@ -91,7 +91,7 @@ macro_rules! log_info {
     };
 }
 
-/// Emits an [`ArgusEvent`](crate::ArgusEvent) at
+/// Emits an [`OculiEvent`](crate::OculiEvent) at
 /// [`LogLevel::Warn`](crate::LogLevel::Warn).
 ///
 /// Use when something unexpected occurred but the instruction can continue.
@@ -100,7 +100,7 @@ macro_rules! log_info {
 /// # Example
 ///
 /// ```rust,ignore
-/// use argus::log_warn;
+/// use oculi::log_warn;
 /// log_warn!("slippage_exceeded", SlippageWarning { bps: 150, limit_bps: 100 });
 /// ```
 #[macro_export]
@@ -110,7 +110,7 @@ macro_rules! log_warn {
     };
 }
 
-/// Emits an [`ArgusEvent`](crate::ArgusEvent) at
+/// Emits an [`OculiEvent`](crate::OculiEvent) at
 /// [`LogLevel::Error`](crate::LogLevel::Error).
 ///
 /// Use when a specific sub-operation fails but the instruction recovers and
@@ -120,7 +120,7 @@ macro_rules! log_warn {
 /// # Example
 ///
 /// ```rust,ignore
-/// use argus::log_error;
+/// use oculi::log_error;
 /// log_error!("oracle_stale", OracleError { age_slots: 300 });
 /// ```
 #[macro_export]

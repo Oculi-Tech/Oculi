@@ -1,9 +1,9 @@
-//! Log severity levels for Argus events.
+//! Log severity levels for Oculi events.
 
 use anchor_lang::prelude::*;
 use core::fmt;
 
-/// Severity level of an [`ArgusEvent`](crate::ArgusEvent).
+/// Severity level of an [`OculiEvent`](crate::OculiEvent).
 ///
 /// Discriminants are stable across versions: they are `#[repr(u8)]` and
 /// encoded directly in the Borsh wire format. An off-chain decoder can read

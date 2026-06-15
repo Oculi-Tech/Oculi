@@ -1,7 +1,7 @@
 [package]
 name = "token_swap"
 version = "0.1.0"
-description = "Realistic usage example showing Argus log levels in an Anchor swap instruction"
+description = "Realistic usage example showing Oculi log levels in an Anchor swap instruction"
 edition = "2021"
 publish = false
 
@@ -19,7 +19,7 @@ idl-build = ["anchor-lang/idl-build"]
 
 [dependencies]
 anchor-lang = "0.30.1"
-argus = { path = "../../crates/argus" }
+oculi = { path = "../../crates/oculi" }
 
 [lints.rust]
 unexpected_cfgs = { level = "warn", check-cfg = [

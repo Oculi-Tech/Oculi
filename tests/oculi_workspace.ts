@@ -3,7 +3,7 @@ import { assert } from "chai";
 import { PublicKey, Transaction, TransactionInstruction } from "@solana/web3.js";
 import BN from "bn.js";
 
-describe("argus workspace", () => {
+describe("oculi workspace", () => {
   const provider = anchor.AnchorProvider.env();
   anchor.setProvider(provider);
 
@@ -26,12 +26,12 @@ describe("argus workspace", () => {
       data: Buffer.concat([msgDiscriminator, dataBuffer])
     });
 
-    // argus discriminator: 9b0cb9fb9473f591
-    const argusDiscriminator = Buffer.from("9b0cb9fb9473f591", "hex");
-    const ixArgus = new TransactionInstruction({
+    // oculi discriminator: 220cbe3cfed2c9ef
+    const oculiDiscriminator = Buffer.from("220cbe3cfed2c9ef", "hex");
+    const ixOculi = new TransactionInstruction({
       programId,
       keys: [],
-      data: Buffer.concat([argusDiscriminator, dataBuffer])
+      data: Buffer.concat([oculiDiscriminator, dataBuffer])
     });
 
     const sendTx = async (ix: TransactionInstruction) => {
@@ -43,9 +43,9 @@ describe("argus workspace", () => {
     const txMsg = await sendTx(ixMsg);
     console.log(`msg! Signature: ${txMsg}`);
     
-    console.log("Executing argus transaction...");
-    const txArgus = await sendTx(ixArgus);
-    console.log(`argus Signature: ${txArgus}`);
+    console.log("Executing oculi transaction...");
+    const txOculi = await sendTx(ixOculi);
+    console.log(`oculi Signature: ${txOculi}`);
     
     const getComputeUnits = async (sig: string) => {
       const txDetails = await provider.connection.getTransaction(sig, {
@@ -56,25 +56,25 @@ describe("argus workspace", () => {
     };
 
     const msgCU = await getComputeUnits(txMsg);
-    const argusCU = await getComputeUnits(txArgus);
+    const oculiCU = await getComputeUnits(txOculi);
 
     console.log(`\n========================================`);
     console.log(`         Compute Unit Benchmark         `);
     console.log(`========================================`);
     console.log(`Standard msg!:     ${msgCU} CU`);
-    console.log(`Argus log!:        ${argusCU} CU`);
+    console.log(`Oculi log!:        ${oculiCU} CU`);
 
-    if (msgCU > argusCU) {
-      console.log(`Savings:           ${msgCU - argusCU} CU (${(((msgCU - argusCU) / msgCU) * 100).toFixed(2)}%) ✅`);
+    if (msgCU > oculiCU) {
+      console.log(`Savings:           ${msgCU - oculiCU} CU (${(((msgCU - oculiCU) / msgCU) * 100).toFixed(2)}%) ✅`);
     } else {
       console.log(`NO SAVINGS: msg was cheaper or same.`);
     }
     console.log(`========================================\n`);
 
     // ----------------------------------------------------
-    // Decode and Test the emitted Argus data
+    // Decode and Test the emitted Oculi data
     // ----------------------------------------------------
-    const txDetails = await provider.connection.getTransaction(txArgus, {
+    const txDetails = await provider.connection.getTransaction(txOculi, {
       commitment: "confirmed",
       maxSupportedTransactionVersion: 0,
     });
@@ -82,11 +82,11 @@ describe("argus workspace", () => {
     // Find the base64 encoded 'Program data: ' log from the validator logs
     const logs = txDetails?.meta?.logMessages || [];
     const dataLog = logs.find(log => log.includes("Program data: "));
-    assert.isDefined(dataLog, "Argus logs should include 'Program data: '");
+    assert.isDefined(dataLog, "Oculi logs should include 'Program data: '");
     
     const base64Data = dataLog!.split("Program data: ")[1];
 
-    // Decode the Argus custom payload
+    // Decode the Oculi custom payload
     const buffer = Buffer.from(base64Data, "base64");
     let offset = 0;
     
@@ -128,7 +128,7 @@ describe("argus workspace", () => {
       }
     };
 
-    console.log("Decoded Argus Log:");
+    console.log("Decoded Oculi Log:");
     console.log(JSON.stringify(parsedLog, null, 2));
 
     // Assert that the msg being logged matches exactly what was passed in

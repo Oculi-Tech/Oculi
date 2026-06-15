@@ -1,67 +1,37 @@
-# Argus
+# Oculi
 
-Structured, Borsh-serialized Anchor events as a drop-in replacement for `msg!` in Solana programs.
+[![crates.io](https://img.shields.io/crates/v/oculi.svg)](https://crates.io/crates/oculi)
+[![docs.rs](https://img.shields.io/docsrs/oculi)](https://docs.rs/oculi)
+[![license](https://img.shields.io/crates/l/oculi.svg)](./LICENSE)
 
----
+**Structured, Borsh-serialized Anchor events — a drop-in replacement for `msg!` that costs ~93% fewer compute units.**
 
-## Overview
+`msg!` formats strings on-chain. Logging a swap (an amount and a pubkey) costs roughly **11,000 CU** per call. Oculi serializes a typed struct into an Anchor event instead — the same data for **~781 CU**:
 
-Solana programs use `msg!` for logging, but `msg!` formats strings on-chain. For a common operation like logging a swap — an amount and a pubkey — `msg!` allocates and formats a string at execution time, consuming roughly 11,000 compute units per call.
-
-Argus replaces that string with a Borsh-serialized struct emitted as an Anchor event. The same data takes ~781 compute units. The event is encoded as a `Program data:` log in the transaction metadata and is decodable by any Borsh-aware off-chain client, including TypeScript, Python, and Go indexers.
-
-This is not a wrapper around `msg!`. Argus bypasses string formatting entirely. The payload is a typed struct that the user defines, serialized by Borsh directly into the event's `payload` field. Off-chain consumers deserialize it back into the same struct shape. There is no runtime schema reflection and no dynamic dispatch.
-
----
-
-## Benchmark
-
-Measured on a local `solana-test-validator` using identical inputs (a `u64` amount and a `Pubkey`).
-
-```
+```text
 Standard msg!      11086 CU
-Argus log!           781 CU
-Savings            10305 CU  (92.96%)
+Oculi log!           781 CU   (92.96% cheaper)
 ```
 
-**Methodology.** Two instructions are defined in `programs/benchmark`: one calls `msg!` with the amount and user formatted as a string; the other calls `log!` with the same values serialized into a `SwapExecuted` struct. Both instructions are submitted in separate transactions to a local validator. Compute units are read from `getTransaction` on each confirmed signature. The TypeScript test suite in `tests/argus_workspace.ts` runs the benchmark and also decodes the emitted event to verify the payload round-trips correctly.
+The event lands as a `Program data:` log in the transaction metadata and decodes from any Borsh-aware client (TypeScript, Python, Go). No string formatting, no runtime schema reflection, no dynamic dispatch.
 
-To reproduce locally:
-
-```bash
-# terminal 1
-solana-test-validator --reset
-
-# terminal 2
-cargo build-sbf --manifest-path programs/benchmark/Cargo.toml
-solana program deploy target/deploy/benchmark.so
-yarn install
-env ANCHOR_PROVIDER_URL=http://localhost:8899 \
-    ANCHOR_WALLET=~/.config/solana/id.json \
-    npx ts-mocha -p ./tsconfig.json tests/argus_workspace.ts
-```
-
----
-
-## Installation
+## Install
 
 ```toml
 [dependencies]
-argus = "0.1"
+oculi = "0.1"
 anchor-lang = "0.30"
 ```
 
-Argus is tested against anchor-lang 0.30.x. Later versions are expected to be compatible but are not yet CI-verified.
+Tested against `anchor-lang` 0.30.x. MSRV: **Rust 1.75**.
 
----
+## Quick start
 
-## Usage
-
-### Basic logging
+Define a payload struct and log it. The first argument is the event name; the second is any `AnchorSerialize` value.
 
 ```rust
 use anchor_lang::prelude::*;
-use argus::log_info;
+use oculi::log_info;
 
 #[derive(AnchorSerialize, AnchorDeserialize)]
 pub struct SwapExecuted {
@@ -78,67 +48,71 @@ pub fn swap(ctx: Context<Swap>, amount: u64) -> Result<()> {
 }
 ```
 
-### Convenience macros
+## Log levels
 
-Each macro is a thin wrapper over `log!` with the level pre-set. For `Trace`, call the core `log!` macro directly: `log!(LogLevel::Trace, name, payload)`.
+Each level has a convenience macro that wraps the core `log!` with the level pre-set:
 
-| Macro | Level |
-|-------|-------|
-| `log_debug!(name, payload)` | `Debug` |
-| `log_info!(name, payload)` | `Info` |
-| `log_warn!(name, payload)` | `Warn` |
-| `log_error!(name, payload)` | `Error` |
+| Macro | Level | Typical use |
+|-------|-------|-------------|
+| `log_debug!(name, payload)` | `Debug` | Verbose internal state snapshots |
+| `log_info!(name, payload)`  | `Info`  | Milestones indexers should consume |
+| `log_warn!(name, payload)`  | `Warn`  | Recoverable anomalies monitors should alert on |
+| `log_error!(name, payload)` | `Error` | A sub-operation failed but the instruction recovered |
 
-### Serialization failure handling
+For the most verbose `Trace` level, call the core macro directly:
 
-If Borsh serialization of the payload fails, Argus emits a sentinel event:
+```rust
+use oculi::{log, LogLevel};
 
+log!(LogLevel::Trace, "fn_enter", FnEnter { instruction: 1 });
 ```
-event_name = "__argus_serialization_error"
+
+## Zero overhead in production: `devnet-only`
+
+Enable the `devnet-only` feature in your mainnet build and every `log!` — including payload serialization — is compiled out to a no-op. The compiler eliminates the entire logging path, so you pay **nothing** for log statements you leave in the code.
+
+```toml
+# mainnet / production
+oculi = { version = "0.1", features = ["devnet-only"] }
+
+# devnet / test — logging active
+oculi = "0.1"
+```
+
+| Feature | Default | Effect |
+|---------|---------|--------|
+| `devnet-only`   | off | Compiles out all `emit!` calls. Enable for mainnet. |
+| `no-entrypoint` | off | Forwards to `anchor-lang/no-entrypoint` for CPI dependents. |
+
+## Serialization failures don't panic
+
+If Borsh serialization of a payload ever fails, Oculi emits a sentinel event instead of panicking on-chain:
+
+```text
+event_name = "__oculi_serialization_error"
 payload    = []
 ```
 
-This keeps the instruction from panicking while leaving the failure observable off-chain. No compute budget is wasted on a panic unwinding that would revert the transaction anyway.
+The failure stays observable off-chain and no compute budget is wasted unwinding a panic.
 
-### devnet-only feature
+## Decoding events off-chain
 
-To compile out all logging in production builds:
+Each event is Borsh-encoded with an 8-byte Anchor discriminator, then:
 
-```toml
-# mainnet/production Cargo.toml
-[dependencies]
-argus = { version = "0.1", features = ["devnet-only"] }
+```text
+[discriminator: 8][level: 1][name_len: 4 LE][name: n][payload_len: 4 LE][payload: m]
 ```
 
-```toml
-# devnet/test Cargo.toml
-[dependencies]
-argus = "0.1"   # no devnet-only — logging is active
-```
-
-When `devnet-only` is enabled, the `emit!` call and all payload serialization are removed at compile time. The macro arguments are still syntactically evaluated to avoid unused-variable warnings, but no code path reaches the serializer.
-
----
-
-## Payload Deserialization
-
-The `payload` field of an `ArgusEvent` contains the raw Borsh bytes of the caller's struct. To decode it in TypeScript:
+Decoding in TypeScript:
 
 ```typescript
-import * as anchor from "@coral-xyz/anchor";
 import { PublicKey } from "@solana/web3.js";
 import BN from "bn.js";
 
-// Fetch the transaction and find the Program data log
-const txDetails = await connection.getTransaction(signature, {
-  commitment: "confirmed",
-  maxSupportedTransactionVersion: 0,
-});
 const logs = txDetails?.meta?.logMessages ?? [];
 const dataLog = logs.find((l) => l.includes("Program data: "));
 const buffer = Buffer.from(dataLog!.split("Program data: ")[1], "base64");
 
-// Layout: [discriminator:8][level:1][name_len:4][name:n][payload_len:4][payload:m]
 let offset = 8;                              // skip 8-byte Anchor discriminator
 const level = buffer.readUInt8(offset);      offset += 1;
 const nameLen = buffer.readUInt32LE(offset); offset += 4;
@@ -147,55 +121,27 @@ offset += nameLen;
 const payloadLen = buffer.readUInt32LE(offset); offset += 4;
 const payload = buffer.subarray(offset, offset + payloadLen);
 
-// Decode SwapExecuted: u64 (8 bytes LE) + Pubkey (32 bytes)
+// Decode your struct — e.g. SwapExecuted: u64 (8 bytes LE) + Pubkey (32 bytes)
 const amount = new BN(payload.subarray(0, 8), "le").toNumber();
 const user   = new PublicKey(payload.subarray(8, 40)).toBase58();
 ```
 
-The integration test in `crates/argus/tests/integration.rs` proves the binary layout is stable: any change to the Borsh format will fail that test before it reaches an indexer.
+The `LogLevel` discriminants are stable: `Trace=0`, `Debug=1`, `Info=2`, `Warn=3`, `Error=4`. They are part of the public API and won't change without a major version bump.
 
----
-
-## API Reference
-
-See [docs.rs/soltrace](https://docs.rs/soltrace) once published.
+## API
 
 | Export | Kind | Description |
 |--------|------|-------------|
+| `log!` | macro | Core macro; takes a `LogLevel`, an event name, and a payload |
+| `log_debug!` / `log_info!` / `log_warn!` / `log_error!` | macros | Level-specific wrappers over `log!` |
 | `LogLevel` | enum | Severity level; `#[repr(u8)]` with stable discriminants |
-| `ArgusEvent` | struct | The Anchor event type emitted by every `log!` call |
-| `log!` | macro | Core macro; takes level, event name, and payload |
-| `log_debug!` | macro | `log!` at `Debug` |
-| `log_info!` | macro | `log!` at `Info` |
-| `log_warn!` | macro | `log!` at `Warn` |
-| `log_error!` | macro | `log!` at `Error` |
+| `OculiEvent` | struct | The Anchor event type emitted by every `log!` call |
 
----
-
-## Feature Flags
-
-| Flag | Default | Effect |
-|------|---------|--------|
-| `devnet-only` | off | Compiles out all `emit!` calls. Enable for mainnet production builds. |
-| `no-entrypoint` | off | Passes `anchor-lang/no-entrypoint` through. Required when the workspace has another crate that defines the program entrypoint. |
-
----
-
-## Stability and Versioning
-
-**MSRV**: Rust 1.75.
-
-**Wire format stability**: The `LogLevel` discriminants (`Trace=0`, `Debug=1`, `Info=2`, `Warn=3`, `Error=4`) are part of the public API and will not change without a major version bump. Any off-chain decoder that reads the raw byte at offset 9 (after the 8-byte Anchor discriminator) can rely on these values.
-
-**Semver**: This crate follows standard Rust semver. Adding a new `LogLevel` variant is a breaking change. Changing the field order of `ArgusEvent` is a breaking change. Both require a major version bump.
-
----
+Full documentation: **[docs.rs/oculi](https://docs.rs/oculi)**.
 
 ## Contributing
 
-Run `cargo fmt` and `cargo clippy -- -D warnings` before opening a pull request. The CI pipeline enforces both on every push to `main`. Tests are in `crates/argus/tests/integration.rs` and inline in each module; run them with `cargo test --manifest-path crates/argus/Cargo.toml`.
-
----
+Issues and PRs welcome at [github.com/Argus-surf/Argus](https://github.com/Argus-surf/Argus). Run `cargo fmt` and `cargo clippy -- -D warnings` before opening a PR — CI enforces both.
 
 ## License
 

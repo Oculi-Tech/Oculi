@@ -6,7 +6,7 @@ use crate::LogLevel;
 
 /// An Anchor event emitted by the `log!` macro family.
 ///
-/// Each macro invocation emits exactly one `ArgusEvent` via Anchor's
+/// Each macro invocation emits exactly one `OculiEvent` via Anchor's
 /// `emit!` infrastructure. On-chain this produces a `Program data:` log line
 /// in the transaction metadata, encoded as base64.
 ///
@@ -26,7 +26,7 @@ use crate::LogLevel;
 ///
 /// See <https://borsh.io/> for the full Borsh specification.
 #[event]
-pub struct ArgusEvent {
+pub struct OculiEvent {
     /// Severity of this event. Encoded as a single `u8` on the wire.
     pub level: LogLevel,
 
@@ -51,7 +51,7 @@ pub struct ArgusEvent {
     pub payload: Vec<u8>,
 }
 
-impl ArgusEvent {
+impl OculiEvent {
     /// Constructs a new event.
     ///
     /// Prefer using the `log!` family of macros rather than calling this
@@ -77,7 +77,7 @@ mod tests {
 
     #[test]
     fn new_sets_all_fields() {
-        let event = ArgusEvent::new(LogLevel::Info, "test_event", vec![1, 2, 3]);
+        let event = OculiEvent::new(LogLevel::Info, "test_event", vec![1, 2, 3]);
         assert_eq!(event.level, LogLevel::Info);
         assert_eq!(event.event_name, "test_event");
         assert_eq!(event.payload, vec![1, 2, 3]);
@@ -85,15 +85,15 @@ mod tests {
 
     #[test]
     fn new_accepts_string_and_str() {
-        let from_str = ArgusEvent::new(LogLevel::Warn, "from_str", vec![]);
-        let from_string = ArgusEvent::new(LogLevel::Warn, "from_str".to_string(), vec![]);
+        let from_str = OculiEvent::new(LogLevel::Warn, "from_str", vec![]);
+        let from_string = OculiEvent::new(LogLevel::Warn, "from_str".to_string(), vec![]);
         assert_eq!(from_str.event_name, from_string.event_name);
     }
 
     #[test]
     fn serialization_error_sentinel() {
-        let event = ArgusEvent::new(LogLevel::Error, "__argus_serialization_error", vec![]);
+        let event = OculiEvent::new(LogLevel::Error, "__oculi_serialization_error", vec![]);
         assert!(event.payload.is_empty());
-        assert_eq!(event.event_name, "__argus_serialization_error");
+        assert_eq!(event.event_name, "__oculi_serialization_error");
     }
 }

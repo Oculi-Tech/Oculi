@@ -1,4 +1,4 @@
-//! Token swap example demonstrating Argus log levels in a realistic context.
+//! Token swap example demonstrating Oculi log levels in a realistic context.
 //!
 //! Copy the patterns here into your own program. The key points:
 //! - Use `log!(LogLevel::Trace, ...)` at function boundaries during development —
@@ -7,7 +7,7 @@
 //! - Use `log_warn!` for recoverable anomalies that off-chain monitors should alert on.
 
 use anchor_lang::prelude::*;
-use argus::{log, log_info, log_warn, LogLevel};
+use oculi::{log, log_info, log_warn, LogLevel};
 
 declare_id!("Fg6PaFpoGXkYsidMpWTK6W2BeZ7FEfcYkg476zPFsLnS");
 

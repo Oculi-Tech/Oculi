@@ -1,6 +1,6 @@
 [workspace]
 members = [
-    "crates/argus",
+    "crates/oculi",
     "programs/benchmark",
     "examples/token_swap",
 ]

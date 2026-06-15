@@ -22,7 +22,7 @@ custom-panic = []
 
 [dependencies]
 anchor-lang = "0.30.1"
-argus = { path = "../../crates/argus" }
+oculi = { path = "../../crates/oculi" }
 
 [lints.rust]
 unexpected_cfgs = { level = "warn", check-cfg = [
