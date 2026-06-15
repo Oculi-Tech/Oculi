@@ -1,10 +1,10 @@
-//! SolTrace — structured, Borsh-serialized Anchor events for Solana programs.
+//! Argus — structured, Borsh-serialized Anchor events for Solana programs.
 //!
 //! ## Why this exists
 //!
 //! Solana programs rely on `msg!` for observability, but `msg!` performs string
 //! formatting on-chain. For a swap instruction logging an amount and a pubkey,
-//! `msg!` costs roughly 11,000 CU. SolTrace replaces that with a single
+//! `msg!` costs roughly 11,000 CU. Argus replaces that with a single
 //! `emit!` call over a Borsh-serialized struct, cutting the same log entry to
 //! ~781 CU — a 92.96% reduction.
 //!
@@ -15,7 +15,7 @@
 //!
 //! ```rust,ignore
 //! use anchor_lang::prelude::*;
-//! use soltrace::{sol_info, sol_warn};
+//! use argus::{log_info, log_warn};
 //!
 //! #[derive(AnchorSerialize, AnchorDeserialize)]
 //! pub struct SwapExecuted {
@@ -24,7 +24,7 @@
 //! }
 //!
 //! pub fn swap(ctx: Context<Swap>, amount: u64) -> Result<()> {
-//!     sol_info!("swap_executed", SwapExecuted {
+//!     log_info!("swap_executed", SwapExecuted {
 //!         amount,
 //!         user: ctx.accounts.user.key(),
 //!     });
@@ -46,16 +46,16 @@ pub mod event;
 pub mod level;
 mod macros;
 
-pub use event::SolTraceEvent;
+pub use event::ArgusEvent;
 pub use level::LogLevel;
 
-/// Semi-private API used by the `sol_log!` macro family.
+/// Semi-private API used by the `log!` macro family.
 ///
 /// Items in this module are not covered by semver stability guarantees.
 /// Do not call them directly.
 #[doc(hidden)]
 pub mod __private {
-    use super::SolTraceEvent;
+    use super::ArgusEvent;
 
     /// Emits `event` via Anchor's `emit!` infrastructure.
     ///
@@ -64,16 +64,16 @@ pub mod __private {
     /// by the macro before this function is even called.
     #[cfg(not(feature = "devnet-only"))]
     #[inline(always)]
-    pub fn emit_event(event: SolTraceEvent) {
+    pub fn emit_event(event: ArgusEvent) {
         anchor_lang::prelude::emit!(event);
     }
 
     /// No-op variant active when `devnet-only` feature is enabled.
     ///
-    /// The macro passes a fully constructed `SolTraceEvent` here, but since
+    /// The macro passes a fully constructed `ArgusEvent` here, but since
     /// this function is a no-op, LLVM eliminates the call and all upstream
     /// allocations during optimization.
     #[cfg(feature = "devnet-only")]
     #[inline(always)]
-    pub fn emit_event(_event: SolTraceEvent) {}
+    pub fn emit_event(_event: ArgusEvent) {}
 }

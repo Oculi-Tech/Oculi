@@ -3,13 +3,13 @@ import { assert } from "chai";
 import { PublicKey, Transaction, TransactionInstruction } from "@solana/web3.js";
 import BN from "bn.js";
 
-describe("soltrace workspace", () => {
+describe("argus workspace", () => {
   const provider = anchor.AnchorProvider.env();
   anchor.setProvider(provider);
 
   const programId = new PublicKey("Bhf9E7kVVCavZHoy38hCB9vRMRDDSESRXVhDpRvAPErx");
 
-  it("benchmarks msg! vs sol_log!", async () => {
+  it("benchmarks msg! vs log!", async () => {
     const user = provider.wallet.publicKey;
     const amount = new BN(500);
 
@@ -26,12 +26,12 @@ describe("soltrace workspace", () => {
       data: Buffer.concat([msgDiscriminator, dataBuffer])
     });
 
-    // soltrace discriminator: c88267dd0307d1d3
-    const soltraceDiscriminator = Buffer.from("c88267dd0307d1d3", "hex");
-    const ixSoltrace = new TransactionInstruction({
+    // argus discriminator: 9b0cb9fb9473f591
+    const argusDiscriminator = Buffer.from("9b0cb9fb9473f591", "hex");
+    const ixArgus = new TransactionInstruction({
       programId,
       keys: [],
-      data: Buffer.concat([soltraceDiscriminator, dataBuffer])
+      data: Buffer.concat([argusDiscriminator, dataBuffer])
     });
 
     const sendTx = async (ix: TransactionInstruction) => {
@@ -43,9 +43,9 @@ describe("soltrace workspace", () => {
     const txMsg = await sendTx(ixMsg);
     console.log(`msg! Signature: ${txMsg}`);
     
-    console.log("Executing soltrace transaction...");
-    const txSoltrace = await sendTx(ixSoltrace);
-    console.log(`soltrace Signature: ${txSoltrace}`);
+    console.log("Executing argus transaction...");
+    const txArgus = await sendTx(ixArgus);
+    console.log(`argus Signature: ${txArgus}`);
     
     const getComputeUnits = async (sig: string) => {
       const txDetails = await provider.connection.getTransaction(sig, {
@@ -56,25 +56,25 @@ describe("soltrace workspace", () => {
     };
 
     const msgCU = await getComputeUnits(txMsg);
-    const soltraceCU = await getComputeUnits(txSoltrace);
+    const argusCU = await getComputeUnits(txArgus);
 
     console.log(`\n========================================`);
     console.log(`         Compute Unit Benchmark         `);
     console.log(`========================================`);
     console.log(`Standard msg!:     ${msgCU} CU`);
-    console.log(`SolTrace sol_log!: ${soltraceCU} CU`);
-    
-    if (msgCU > soltraceCU) {
-      console.log(`Savings:           ${msgCU - soltraceCU} CU (${(((msgCU - soltraceCU) / msgCU) * 100).toFixed(2)}%) ✅`);
+    console.log(`Argus log!:        ${argusCU} CU`);
+
+    if (msgCU > argusCU) {
+      console.log(`Savings:           ${msgCU - argusCU} CU (${(((msgCU - argusCU) / msgCU) * 100).toFixed(2)}%) ✅`);
     } else {
       console.log(`NO SAVINGS: msg was cheaper or same.`);
     }
     console.log(`========================================\n`);
 
     // ----------------------------------------------------
-    // Decode and Test the emitted SolTrace data
+    // Decode and Test the emitted Argus data
     // ----------------------------------------------------
-    const txDetails = await provider.connection.getTransaction(txSoltrace, {
+    const txDetails = await provider.connection.getTransaction(txArgus, {
       commitment: "confirmed",
       maxSupportedTransactionVersion: 0,
     });
@@ -82,11 +82,11 @@ describe("soltrace workspace", () => {
     // Find the base64 encoded 'Program data: ' log from the validator logs
     const logs = txDetails?.meta?.logMessages || [];
     const dataLog = logs.find(log => log.includes("Program data: "));
-    assert.isDefined(dataLog, "SolTrace logs should include 'Program data: '");
+    assert.isDefined(dataLog, "Argus logs should include 'Program data: '");
     
     const base64Data = dataLog!.split("Program data: ")[1];
 
-    // Decode the SolTrace custom payload
+    // Decode the Argus custom payload
     const buffer = Buffer.from(base64Data, "base64");
     let offset = 0;
     
@@ -128,7 +128,7 @@ describe("soltrace workspace", () => {
       }
     };
 
-    console.log("Decoded SolTrace Log:");
+    console.log("Decoded Argus Log:");
     console.log(JSON.stringify(parsedLog, null, 2));
 
     // Assert that the msg being logged matches exactly what was passed in

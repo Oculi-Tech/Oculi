@@ -1,11 +1,11 @@
-//! The `sol_log!` macro and its level-specific convenience wrappers.
+//! The `log!` macro and its level-specific convenience wrappers.
 //!
 //! Import the macros you need:
 //! ```rust,ignore
-//! use soltrace::{sol_info, sol_warn, sol_error};
+//! use argus::{log_info, log_warn, log_error};
 //! ```
 
-/// Emits a structured [`SolTraceEvent`](crate::SolTraceEvent) with a
+/// Emits a structured [`ArgusEvent`](crate::ArgusEvent) with a
 /// Borsh-serialized payload.
 ///
 /// # Arguments
@@ -18,7 +18,7 @@
 /// # Serialization failure
 ///
 /// If Borsh serialization of `$payload` fails, a sentinel event with
-/// `event_name = "__soltrace_serialization_error"` and an empty payload is
+/// `event_name = "__argus_serialization_error"` and an empty payload is
 /// emitted. The failure is observable off-chain without panicking on-chain.
 ///
 /// # devnet-only feature
@@ -32,22 +32,22 @@
 ///
 /// ```rust,ignore
 /// use anchor_lang::prelude::*;
-/// use soltrace::{sol_log, LogLevel};
+/// use argus::{log, LogLevel};
 ///
 /// #[derive(AnchorSerialize, AnchorDeserialize)]
 /// struct SwapExecuted { amount: u64 }
 ///
-/// sol_log!(LogLevel::Info, "swap_executed", SwapExecuted { amount: 500 });
+/// log!(LogLevel::Info, "swap_executed", SwapExecuted { amount: 500 });
 /// ```
 #[macro_export]
-macro_rules! sol_log {
+macro_rules! log {
     ($level:expr, $event_name:expr, $payload:expr) => {{
         let __result = anchor_lang::prelude::borsh::BorshSerialize::try_to_vec(&$payload);
         let __event = match __result {
-            Ok(__bytes) => $crate::SolTraceEvent::new($level, $event_name, __bytes),
-            Err(_) => $crate::SolTraceEvent::new(
+            Ok(__bytes) => $crate::ArgusEvent::new($level, $event_name, __bytes),
+            Err(_) => $crate::ArgusEvent::new(
                 $crate::LogLevel::Error,
-                "__soltrace_serialization_error",
+                "__argus_serialization_error",
                 Vec::new(),
             ),
         };
@@ -55,26 +55,7 @@ macro_rules! sol_log {
     }};
 }
 
-/// Emits a [`SolTraceEvent`](crate::SolTraceEvent) at
-/// [`LogLevel::Trace`](crate::LogLevel::Trace).
-///
-/// Use for fine-grained entry/exit tracing during development.
-/// Disable in production via `soltrace = { features = ["devnet-only"] }`.
-///
-/// # Example
-///
-/// ```rust,ignore
-/// use soltrace::sol_trace;
-/// sol_trace!("fn_enter", FnEnter { instruction: 1 });
-/// ```
-#[macro_export]
-macro_rules! sol_trace {
-    ($event_name:expr, $payload:expr) => {
-        $crate::sol_log!($crate::LogLevel::Trace, $event_name, $payload)
-    };
-}
-
-/// Emits a [`SolTraceEvent`](crate::SolTraceEvent) at
+/// Emits an [`ArgusEvent`](crate::ArgusEvent) at
 /// [`LogLevel::Debug`](crate::LogLevel::Debug).
 ///
 /// Use for internal state snapshots that are too verbose for production.
@@ -82,17 +63,17 @@ macro_rules! sol_trace {
 /// # Example
 ///
 /// ```rust,ignore
-/// use soltrace::sol_debug;
-/// sol_debug!("reserves_snapshot", ReservesSnapshot { token_a: 1000, token_b: 2000 });
+/// use argus::log_debug;
+/// log_debug!("reserves_snapshot", ReservesSnapshot { token_a: 1000, token_b: 2000 });
 /// ```
 #[macro_export]
-macro_rules! sol_debug {
+macro_rules! log_debug {
     ($event_name:expr, $payload:expr) => {
-        $crate::sol_log!($crate::LogLevel::Debug, $event_name, $payload)
+        $crate::log!($crate::LogLevel::Debug, $event_name, $payload)
     };
 }
 
-/// Emits a [`SolTraceEvent`](crate::SolTraceEvent) at
+/// Emits an [`ArgusEvent`](crate::ArgusEvent) at
 /// [`LogLevel::Info`](crate::LogLevel::Info).
 ///
 /// Use for meaningful instruction milestones that indexers should consume.
@@ -100,17 +81,17 @@ macro_rules! sol_debug {
 /// # Example
 ///
 /// ```rust,ignore
-/// use soltrace::sol_info;
-/// sol_info!("swap_executed", SwapExecuted { amount: 500, user: ctx.accounts.user.key() });
+/// use argus::log_info;
+/// log_info!("swap_executed", SwapExecuted { amount: 500, user: ctx.accounts.user.key() });
 /// ```
 #[macro_export]
-macro_rules! sol_info {
+macro_rules! log_info {
     ($event_name:expr, $payload:expr) => {
-        $crate::sol_log!($crate::LogLevel::Info, $event_name, $payload)
+        $crate::log!($crate::LogLevel::Info, $event_name, $payload)
     };
 }
 
-/// Emits a [`SolTraceEvent`](crate::SolTraceEvent) at
+/// Emits an [`ArgusEvent`](crate::ArgusEvent) at
 /// [`LogLevel::Warn`](crate::LogLevel::Warn).
 ///
 /// Use when something unexpected occurred but the instruction can continue.
@@ -119,17 +100,17 @@ macro_rules! sol_info {
 /// # Example
 ///
 /// ```rust,ignore
-/// use soltrace::sol_warn;
-/// sol_warn!("slippage_exceeded", SlippageWarning { bps: 150, limit_bps: 100 });
+/// use argus::log_warn;
+/// log_warn!("slippage_exceeded", SlippageWarning { bps: 150, limit_bps: 100 });
 /// ```
 #[macro_export]
-macro_rules! sol_warn {
+macro_rules! log_warn {
     ($event_name:expr, $payload:expr) => {
-        $crate::sol_log!($crate::LogLevel::Warn, $event_name, $payload)
+        $crate::log!($crate::LogLevel::Warn, $event_name, $payload)
     };
 }
 
-/// Emits a [`SolTraceEvent`](crate::SolTraceEvent) at
+/// Emits an [`ArgusEvent`](crate::ArgusEvent) at
 /// [`LogLevel::Error`](crate::LogLevel::Error).
 ///
 /// Use when a specific sub-operation fails but the instruction recovers and
@@ -139,12 +120,12 @@ macro_rules! sol_warn {
 /// # Example
 ///
 /// ```rust,ignore
-/// use soltrace::sol_error;
-/// sol_error!("oracle_stale", OracleError { age_slots: 300 });
+/// use argus::log_error;
+/// log_error!("oracle_stale", OracleError { age_slots: 300 });
 /// ```
 #[macro_export]
-macro_rules! sol_error {
+macro_rules! log_error {
     ($event_name:expr, $payload:expr) => {
-        $crate::sol_log!($crate::LogLevel::Error, $event_name, $payload)
+        $crate::log!($crate::LogLevel::Error, $event_name, $payload)
     };
 }

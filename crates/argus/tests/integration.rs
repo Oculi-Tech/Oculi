@@ -1,6 +1,6 @@
-//! Binary round-trip test for SolTrace payloads.
+//! Binary round-trip test for Argus payloads.
 //!
-//! This test proves that any struct passed to `sol_log!` can be faithfully
+//! This test proves that any struct passed to `log!` can be faithfully
 //! recovered from the `payload` bytes in the emitted event — the guarantee
 //! that downstream indexers depend on.
 

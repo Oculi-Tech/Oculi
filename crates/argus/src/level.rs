@@ -1,9 +1,9 @@
-//! Log severity levels for SolTrace events.
+//! Log severity levels for Argus events.
 
 use anchor_lang::prelude::*;
 use core::fmt;
 
-/// Severity level of a [`SolTraceEvent`](crate::SolTraceEvent).
+/// Severity level of an [`ArgusEvent`](crate::ArgusEvent).
 ///
 /// Discriminants are stable across versions: they are `#[repr(u8)]` and
 /// encoded directly in the Borsh wire format. An off-chain decoder can read

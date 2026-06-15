@@ -1,12 +1,12 @@
-//! The Anchor event struct emitted by every `sol_log!` call.
+//! The Anchor event struct emitted by every `log!` call.
 
 use anchor_lang::prelude::*;
 
 use crate::LogLevel;
 
-/// An Anchor event emitted by the `sol_log!` macro family.
+/// An Anchor event emitted by the `log!` macro family.
 ///
-/// Each macro invocation emits exactly one `SolTraceEvent` via Anchor's
+/// Each macro invocation emits exactly one `ArgusEvent` via Anchor's
 /// `emit!` infrastructure. On-chain this produces a `Program data:` log line
 /// in the transaction metadata, encoded as base64.
 ///
@@ -26,7 +26,7 @@ use crate::LogLevel;
 ///
 /// See <https://borsh.io/> for the full Borsh specification.
 #[event]
-pub struct SolTraceEvent {
+pub struct ArgusEvent {
     /// Severity of this event. Encoded as a single `u8` on the wire.
     pub level: LogLevel,
 
@@ -45,16 +45,16 @@ pub struct SolTraceEvent {
     /// const decoded = deserializeUnchecked(schema, MyStruct, Buffer.from(payload));
     /// ```
     ///
-    /// The concrete Rust type must match what was passed to `sol_log!` at the
+    /// The concrete Rust type must match what was passed to `log!` at the
     /// call site. There is no type tag embedded — the caller is responsible for
     /// knowing which event name maps to which struct.
     pub payload: Vec<u8>,
 }
 
-impl SolTraceEvent {
+impl ArgusEvent {
     /// Constructs a new event.
     ///
-    /// Prefer using the `sol_log!` family of macros rather than calling this
+    /// Prefer using the `log!` family of macros rather than calling this
     /// directly — they handle `BorshSerialize`, call this constructor, and
     /// pass the result to `emit!`.
     ///
@@ -77,7 +77,7 @@ mod tests {
 
     #[test]
     fn new_sets_all_fields() {
-        let event = SolTraceEvent::new(LogLevel::Info, "test_event", vec![1, 2, 3]);
+        let event = ArgusEvent::new(LogLevel::Info, "test_event", vec![1, 2, 3]);
         assert_eq!(event.level, LogLevel::Info);
         assert_eq!(event.event_name, "test_event");
         assert_eq!(event.payload, vec![1, 2, 3]);
@@ -85,15 +85,15 @@ mod tests {
 
     #[test]
     fn new_accepts_string_and_str() {
-        let from_str = SolTraceEvent::new(LogLevel::Warn, "from_str", vec![]);
-        let from_string = SolTraceEvent::new(LogLevel::Warn, "from_str".to_string(), vec![]);
+        let from_str = ArgusEvent::new(LogLevel::Warn, "from_str", vec![]);
+        let from_string = ArgusEvent::new(LogLevel::Warn, "from_str".to_string(), vec![]);
         assert_eq!(from_str.event_name, from_string.event_name);
     }
 
     #[test]
     fn serialization_error_sentinel() {
-        let event = SolTraceEvent::new(LogLevel::Error, "__soltrace_serialization_error", vec![]);
+        let event = ArgusEvent::new(LogLevel::Error, "__argus_serialization_error", vec![]);
         assert!(event.payload.is_empty());
-        assert_eq!(event.event_name, "__soltrace_serialization_error");
+        assert_eq!(event.event_name, "__argus_serialization_error");
     }
 }

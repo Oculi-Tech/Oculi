@@ -1,13 +1,13 @@
-//! Token swap example demonstrating SolTrace log levels in a realistic context.
+//! Token swap example demonstrating Argus log levels in a realistic context.
 //!
 //! Copy the patterns here into your own program. The key points:
-//! - Use `sol_trace!` at function boundaries during development — remove or gate
-//!   with `devnet-only` before mainnet.
-//! - Use `sol_info!` for events that indexers should index.
-//! - Use `sol_warn!` for recoverable anomalies that off-chain monitors should alert on.
+//! - Use `log!(LogLevel::Trace, ...)` at function boundaries during development —
+//!   remove or gate with `devnet-only` before mainnet.
+//! - Use `log_info!` for events that indexers should index.
+//! - Use `log_warn!` for recoverable anomalies that off-chain monitors should alert on.
 
 use anchor_lang::prelude::*;
-use soltrace::{sol_info, sol_trace, sol_warn};
+use argus::{log, log_info, log_warn, LogLevel};
 
 declare_id!("Fg6PaFpoGXkYsidMpWTK6W2BeZ7FEfcYkg476zPFsLnS");
 
@@ -74,7 +74,8 @@ pub mod token_swap {
         // Trace: record the raw instruction arguments on entry.
         // This fires before any computation, so it captures exactly what arrived
         // on-chain — useful for correlating with the client-side request.
-        sol_trace!(
+        log!(
+            LogLevel::Trace,
             "swap_entered",
             SwapEntered {
                 requested_amount: amount,
@@ -93,7 +94,7 @@ pub mod token_swap {
         // Info: emit the fill details after pricing is complete.
         // Indexers should use this event to build volume charts, track fees,
         // and compute protocol revenue. Every mainnet swap should emit this.
-        sol_info!(
+        log_info!(
             "swap_priced",
             SwapPriced {
                 amount_in: amount,
@@ -106,7 +107,7 @@ pub mod token_swap {
         // emit a warning even though the trade is still within bounds.
         // Monitors watching for MEV or thin liquidity should alert on these.
         if actual_slippage_bps > slippage_limit_bps / 2 {
-            sol_warn!(
+            log_warn!(
                 "slippage_warning",
                 SlippageWarning {
                     actual_bps: actual_slippage_bps,

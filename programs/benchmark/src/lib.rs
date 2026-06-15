@@ -1,5 +1,5 @@
 use anchor_lang::prelude::*;
-use soltrace::{sol_log, LogLevel};
+use argus::{log, LogLevel};
 
 declare_id!("Bhf9E7kVVCavZHoy38hCB9vRMRDDSESRXVhDpRvAPErx");
 
@@ -12,9 +12,9 @@ pub mod sample_program {
         Ok(())
     }
 
-    pub fn do_something_with_soltrace(_ctx: Context<DoSomething>, amount: u64, user: Pubkey) -> Result<()> {
+    pub fn do_something_with_argus(_ctx: Context<DoSomething>, amount: u64, user: Pubkey) -> Result<()> {
         let event = SwapExecuted { amount, user };
-        sol_log!(LogLevel::Info, "swap_executed", event);
+        log!(LogLevel::Info, "swap_executed", event);
         Ok(())
     }
 }

@@ -40,13 +40,13 @@ jobs:
             ${{ runner.os }}-cargo-${{ matrix.rust }}-
 
       - name: Check formatting
-        run: cargo fmt --check --manifest-path crates/soltrace/Cargo.toml
+        run: cargo fmt --check --manifest-path crates/argus/Cargo.toml
 
       - name: Clippy (deny warnings)
-        run: cargo clippy --manifest-path crates/soltrace/Cargo.toml -- -D warnings
+        run: cargo clippy --manifest-path crates/argus/Cargo.toml -- -D warnings
 
       - name: Run tests
-        run: cargo test --manifest-path crates/soltrace/Cargo.toml
+        run: cargo test --manifest-path crates/argus/Cargo.toml
 
       - name: Build docs
-        run: cargo doc --no-deps --manifest-path crates/soltrace/Cargo.toml
+        run: cargo doc --no-deps --manifest-path crates/argus/Cargo.toml
