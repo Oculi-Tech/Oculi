@@ -7,7 +7,7 @@ describe("oculi workspace", () => {
   const provider = anchor.AnchorProvider.env();
   anchor.setProvider(provider);
 
-  const programId = new PublicKey("Bhf9E7kVVCavZHoy38hCB9vRMRDDSESRXVhDpRvAPErx");
+  const programId = new PublicKey("A9JmauNdWCwE28QagA7stEGiKTBMXMxRnjY2zcy6M5bs");
 
   it("benchmarks msg! vs log!", async () => {
     const user = provider.wallet.publicKey;

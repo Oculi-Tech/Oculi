@@ -1,7 +1,7 @@
 use anchor_lang::prelude::*;
 use oculi::{log, LogLevel};
 
-declare_id!("Bhf9E7kVVCavZHoy38hCB9vRMRDDSESRXVhDpRvAPErx");
+declare_id!("A9JmauNdWCwE28QagA7stEGiKTBMXMxRnjY2zcy6M5bs");
 
 #[program]
 pub mod sample_program {
