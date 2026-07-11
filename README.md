@@ -141,7 +141,7 @@ Full documentation: **[docs.rs/oculi](https://docs.rs/oculi)**.
 
 ## Contributing
 
-Issues and PRs welcome at [github.com/Oculi-logs/Oculi](https://github.com/Oculi-logs/Oculi). Run `cargo fmt` and `cargo clippy -- -D warnings` before opening a PR — CI enforces both.
+Issues and PRs welcome at [github.com/Oculi-logs/Oculi](https://github.com/Oculi-logs/Oculi). See [CONTRIBUTING.md](./CONTRIBUTING.md) for local setup, how to run tests/benchmarks/the example program, and PR guidelines.
 
 ## License
 
