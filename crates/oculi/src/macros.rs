@@ -2,7 +2,7 @@
 //!
 //! Import the macros you need:
 //! ```rust,ignore
-//! use oculi::{log_info, log_warn, log_error};
+//! use oculi::{log_trace, log_debug, log_info, log_warn, log_error};
 //! ```
 
 /// Emits a structured [`OculiEvent`](crate::OculiEvent) with a
@@ -53,6 +53,37 @@ macro_rules! log {
         };
         $crate::__private::emit_event(__event);
     }};
+}
+
+/// Emits an [`OculiEvent`](crate::OculiEvent) at
+/// [`LogLevel::Debug`](crate::LogLevel::Debug).
+///
+/// Use for internal state snapshots that are too verbose for production.
+///
+/// # Example
+///
+/// ```rust,ignore
+/// use oculi::log_debug;
+/// log_debug!("reserves_snapshot", ReservesSnapshot { token_a: 1000, token_b: 2000 });
+/// ```
+/// Emits an [`OculiEvent`](crate::OculiEvent) at
+/// [`LogLevel::Trace`](crate::LogLevel::Trace).
+///
+/// Use for fine-grained tracing only during active development.
+/// Avoid in production; the overhead of even silent logging adds up.
+/// Disable in mainnet builds via the `devnet-only` feature.
+///
+/// # Example
+///
+/// ```rust,ignore
+/// use oculi::log_trace;
+/// log_trace!("reserve_check", ReserveSnapshot { token_a: 1000, token_b: 2000 });
+/// ```
+#[macro_export]
+macro_rules! log_trace {
+    ($event_name:expr, $payload:expr) => {
+        $crate::log!($crate::LogLevel::Trace, $event_name, $payload)
+    };
 }
 
 /// Emits an [`OculiEvent`](crate::OculiEvent) at

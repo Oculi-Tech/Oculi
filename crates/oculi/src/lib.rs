@@ -11,6 +11,16 @@
 //! The emitted events are standard Anchor events, visible as `Program data:`
 //! entries in transaction metadata and decodable by any Borsh-aware client.
 //!
+//! ## Logging levels
+//!
+//! Oculi provides five logging macros with increasing severity:
+//!
+//! - `log_trace!()` — Fine-grained tracing; useful only during active development.
+//! - `log_debug!()` — Internal state snapshots for diagnosing logic bugs.
+//! - `log_info!()` — Confirmation that the instruction completed a meaningful step.
+//! - `log_warn!()` — Something unexpected happened but the instruction can continue.
+//! - `log_error!()` — A specific operation failed (though the instruction may recover).
+//!
 //! ## Quick start
 //!
 //! ```rust,ignore
