@@ -3,11 +3,11 @@ name = "oculi"
 version = "0.1.1"
 edition = "2021"
 rust-version = "1.75"
-description = "Structured, Borsh-serialized Anchor events as a drop-in replacement for msg! in Solana programs."
+description = "Structured, self-describing Anchor events as a drop-in replacement for msg! in Solana programs."
 license = "MIT"
 repository = "https://github.com/Oculi-logs/Oculi"
 documentation = "https://docs.rs/oculi"
-keywords = ["solana", "anchor", "logging", "borsh", "compute"]
+keywords = ["solana", "anchor", "logging", "compute"]
 categories = ["development-tools::debugging", "wasm"]
 exclude = ["/.github", "/tests", "*.ts", "*.json"]
 
@@ -24,6 +24,3 @@ no-entrypoint = []
 # mainnet/production build to achieve zero logging overhead. Omit it in devnet
 # and test builds to restore full observability.
 devnet-only = []
-
-[dev-dependencies]
-borsh = "0.10"

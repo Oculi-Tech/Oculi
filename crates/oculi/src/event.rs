@@ -12,8 +12,10 @@ use crate::LogLevel;
 ///
 /// ## Wire format
 ///
-/// The full event is Borsh-serialized by Anchor with an 8-byte discriminator
-/// prefix derived from the type name. Fields follow in declaration order:
+/// The outer envelope is Borsh-serialized by Anchor with an 8-byte
+/// discriminator prefix derived from the type name — this part is Anchor's
+/// own doing and unrelated to how `payload` is encoded. Fields follow in
+/// declaration order:
 ///
 /// ```text
 /// [discriminator: 8 bytes]
@@ -21,10 +23,11 @@ use crate::LogLevel;
 /// [event_name length: 4 bytes LE u32]
 /// [event_name: n bytes UTF-8]
 /// [payload length: 4 bytes LE u32]
-/// [payload: m bytes (caller-defined Borsh struct)]
+/// [payload: m bytes — see below]
 /// ```
 ///
-/// See <https://borsh.io/> for the full Borsh specification.
+/// `payload` itself uses Oculi's own self-describing format, not Borsh — see
+/// [`crate::encoding`].
 #[event]
 pub struct OculiEvent {
     /// Severity of this event. Encoded as a single `u8` on the wire.
@@ -37,17 +40,14 @@ pub struct OculiEvent {
     /// on every invocation.
     pub event_name: String,
 
-    /// Borsh-serialized bytes of the caller-supplied payload struct.
+    /// Self-describing bytes produced by [`log!`](crate::log): one
+    /// `field_count` byte, then per field a `key_len/key/type_tag/value`
+    /// tuple (see [`crate::encoding`] for the exact layout).
     ///
-    /// To decode off-chain:
-    /// ```typescript
-    /// import { deserializeUnchecked } from "borsh";
-    /// const decoded = deserializeUnchecked(schema, MyStruct, Buffer.from(payload));
-    /// ```
-    ///
-    /// The concrete Rust type must match what was passed to `log!` at the
-    /// call site. There is no type tag embedded — the caller is responsible for
-    /// knowing which event name maps to which struct.
+    /// Because the field names and types travel with the data, decoding
+    /// off-chain does not require knowing the original Rust struct — a
+    /// generic decoder that reads `field_count`, then loops over
+    /// `key_len → key → type_tag → value`, recovers the full payload.
     pub payload: Vec<u8>,
 }
 
@@ -55,13 +55,12 @@ impl OculiEvent {
     /// Constructs a new event.
     ///
     /// Prefer using the `log!` family of macros rather than calling this
-    /// directly — they handle `BorshSerialize`, call this constructor, and
-    /// pass the result to `emit!`.
+    /// directly — they build `payload` using Oculi's field encoding and pass
+    /// the result here before calling `emit!`.
     ///
-    /// The `payload` argument should be the output of
-    /// `borsh::BorshSerialize::try_to_vec(&your_struct)`. Passing arbitrary
-    /// bytes is valid but will confuse any off-chain decoder that expects a
-    /// specific struct layout.
+    /// The `payload` argument should be bytes produced by that encoding.
+    /// Passing arbitrary bytes is valid but will confuse any off-chain
+    /// decoder that expects the `field_count`/`key`/`type_tag`/`value` layout.
     pub fn new(level: LogLevel, event_name: impl Into<String>, payload: Vec<u8>) -> Self {
         Self {
             level,
@@ -88,12 +87,5 @@ mod tests {
         let from_str = OculiEvent::new(LogLevel::Warn, "from_str", vec![]);
         let from_string = OculiEvent::new(LogLevel::Warn, "from_str".to_string(), vec![]);
         assert_eq!(from_str.event_name, from_string.event_name);
-    }
-
-    #[test]
-    fn serialization_error_sentinel() {
-        let event = OculiEvent::new(LogLevel::Error, "__oculi_serialization_error", vec![]);
-        assert!(event.payload.is_empty());
-        assert_eq!(event.event_name, "__oculi_serialization_error");
     }
 }

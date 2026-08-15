@@ -1,15 +1,17 @@
-//! Oculi — structured, Borsh-serialized Anchor events for Solana programs.
+//! Oculi — structured, self-describing Anchor events for Solana programs.
 //!
 //! ## Why this exists
 //!
 //! Solana programs rely on `msg!` for observability, but `msg!` performs string
 //! formatting on-chain. For a swap instruction logging an amount and a pubkey,
 //! `msg!` costs roughly 11,000 CU. Oculi replaces that with a single
-//! `emit!` call over a Borsh-serialized struct, cutting the same log entry to
-//! ~781 CU — a 92.96% reduction.
+//! `emit!` call over a compact, self-describing encoding, cutting the same
+//! log entry to ~1,500-1,600 CU — an ~85% reduction — while remaining
+//! decodable off-chain without a schema (field names and types travel with
+//! the data).
 //!
 //! The emitted events are standard Anchor events, visible as `Program data:`
-//! entries in transaction metadata and decodable by any Borsh-aware client.
+//! entries in transaction metadata.
 //!
 //! ## Logging levels
 //!
@@ -23,11 +25,16 @@
 //!
 //! ## Quick start
 //!
+//! The payload must be written inline at the call site — either a struct
+//! literal or a bare `{ key: value }` list. No derive is required; the
+//! literal is never actually constructed, only its field names/values are
+//! encoded. Supported field types: `u8/u16/u32/u64/u128`, `i8/i16/i32/i64`,
+//! `bool`, `String`/`&str`, and `Pubkey`.
+//!
 //! ```rust,ignore
 //! use anchor_lang::prelude::*;
 //! use oculi::{log_info, log_warn};
 //!
-//! #[derive(AnchorSerialize, AnchorDeserialize)]
 //! pub struct SwapExecuted {
 //!     pub amount: u64,
 //!     pub user: Pubkey,
@@ -52,10 +59,12 @@
 #![deny(missing_docs)]
 #![deny(clippy::unwrap_used)]
 
+pub mod encoding;
 pub mod event;
 pub mod level;
 mod macros;
 
+pub use encoding::*;
 pub use event::OculiEvent;
 pub use level::LogLevel;
 

@@ -4,22 +4,22 @@
 [![docs.rs](https://img.shields.io/docsrs/oculi)](https://docs.rs/oculi)
 [![license](https://img.shields.io/crates/l/oculi.svg)](./LICENSE)
 
-**Structured, Borsh-serialized Anchor events — a drop-in replacement for `msg!` that costs ~93% fewer compute units.**
+**Structured, self-describing Anchor events — a drop-in replacement for `msg!` that costs ~87% fewer compute units.**
 
-`msg!` formats strings on-chain. Logging a swap (an amount and a pubkey) costs roughly **11,000 CU** per call. Oculi serializes a typed struct into an Anchor event instead — the same data for **~781 CU**:
+`msg!` formats strings on-chain. Logging a swap (an amount and a pubkey) costs roughly **11,000 CU** per call. Oculi encodes the same data into an Anchor event instead, for **~1,350 CU** — and unlike a plain Borsh struct, the encoding is self-describing: field names and types travel with the data, so a decoder doesn't need to know the original Rust struct:
 
 ```text
-Standard msg!      11086 CU
-Oculi log!           781 CU   (92.96% cheaper)
+Standard msg!       10907 CU
+Oculi log!            1350 CU   (87.62% cheaper)
 ```
 
-The event lands as a `Program data:` log in the transaction metadata and decodes from any Borsh-aware client (TypeScript, Python, Go). No string formatting, no runtime schema reflection, no dynamic dispatch.
+The event lands as a `Program data:` log in the transaction metadata. No string formatting, no `serde`, no dynamic dispatch — just direct, monomorphized field writes.
 
 ## Install
 
 ```toml
 [dependencies]
-oculi = "0.1"
+oculi = "0.2"
 anchor-lang = "0.30"
 ```
 
@@ -27,13 +27,12 @@ Tested against `anchor-lang` 0.30.x. MSRV: **Rust 1.75**.
 
 ## Quick start
 
-Define a payload struct and log it. The first argument is the event name; the second is any `AnchorSerialize` value.
+Write the payload **inline** at the call site — a struct literal or a bare `{ key: value }` list both work. No derive needed: the literal is never actually constructed, only its field names/values are read and encoded directly.
 
 ```rust
 use anchor_lang::prelude::*;
 use oculi::log_info;
 
-#[derive(AnchorSerialize, AnchorDeserialize)]
 pub struct SwapExecuted {
     pub amount: u64,
     pub user: Pubkey,
@@ -47,6 +46,10 @@ pub fn swap(ctx: Context<Swap>, amount: u64) -> Result<()> {
     Ok(())
 }
 ```
+
+Supported field types: `u8/u16/u32/u64/u128`, `i8/i16/i32/i64`, `bool`, `String`/`&str`, `Pubkey`. An unsupported field type is a compile error, not a runtime failure. Nested structs, `Vec<T>`, `Option<T>`, and enums aren't supported yet.
+
+A pre-built variable (`log_info!("x", my_payload)`) is **not** accepted — the macro pattern-matches the literal token shape at the call site, so the payload must be written inline.
 
 ## Log levels
 
@@ -69,14 +72,14 @@ log!(LogLevel::Trace, "fn_enter", FnEnter { instruction: 1 });
 
 ## Zero overhead in production: `devnet-only`
 
-Enable the `devnet-only` feature in your mainnet build and every `log!` — including payload serialization — is compiled out to a no-op. The compiler eliminates the entire logging path, so you pay **nothing** for log statements you leave in the code.
+Enable the `devnet-only` feature in your mainnet build and every `log!` — including payload encoding — is compiled out to a no-op. The compiler eliminates the entire logging path, so you pay **nothing** for log statements you leave in the code.
 
 ```toml
 # mainnet / production
-oculi = { version = "0.1", features = ["devnet-only"] }
+oculi = { version = "0.2", features = ["devnet-only"] }
 
 # devnet / test — logging active
-oculi = "0.1"
+oculi = "0.2"
 ```
 
 | Feature | Default | Effect |
@@ -84,31 +87,23 @@ oculi = "0.1"
 | `devnet-only`   | off | Compiles out all `emit!` calls. Enable for mainnet. |
 | `no-entrypoint` | off | Forwards to `anchor-lang/no-entrypoint` for CPI dependents. |
 
-## Serialization failures don't panic
-
-If Borsh serialization of a payload ever fails, Oculi emits a sentinel event instead of panicking on-chain:
-
-```text
-event_name = "__oculi_serialization_error"
-payload    = []
-```
-
-The failure stays observable off-chain and no compute budget is wasted unwinding a panic.
-
 ## Decoding events off-chain
 
-Each event is Borsh-encoded with an 8-byte Anchor discriminator, then:
+The outer event envelope is Borsh-encoded by Anchor with an 8-byte discriminator (that part is Anchor's own doing, unrelated to the payload). The payload itself is self-describing — no schema required:
 
 ```text
 [discriminator: 8][level: 1][name_len: 4 LE][name: n][payload_len: 4 LE][payload: m]
+
+payload = [field_count: 1]
+  repeated field_count times:
+    [key_len: 1][key: utf8][type_tag: 1][value: fixed-width, shape depends on type_tag]
 ```
 
-Decoding in TypeScript:
+Type tags: `0=u8 1=u16 2=u32 3=u64 4=u128 5=i8 6=i16 7=i32 8=i64 9=bool 10=string(len-prefixed) 11=Pubkey(32 bytes)`.
+
+Decoding in TypeScript — no knowledge of the original struct required:
 
 ```typescript
-import { PublicKey } from "@solana/web3.js";
-import BN from "bn.js";
-
 const logs = txDetails?.meta?.logMessages ?? [];
 const dataLog = logs.find((l) => l.includes("Program data: "));
 const buffer = Buffer.from(dataLog!.split("Program data: ")[1], "base64");
@@ -119,12 +114,22 @@ const nameLen = buffer.readUInt32LE(offset); offset += 4;
 const eventName = buffer.subarray(offset, offset + nameLen).toString("utf8");
 offset += nameLen;
 const payloadLen = buffer.readUInt32LE(offset); offset += 4;
-const payload = buffer.subarray(offset, offset + payloadLen);
+const payloadBytes = buffer.subarray(offset, offset + payloadLen);
 
-// Decode your struct — e.g. SwapExecuted: u64 (8 bytes LE) + Pubkey (32 bytes)
-const amount = new BN(payload.subarray(0, 8), "le").toNumber();
-const user   = new PublicKey(payload.subarray(8, 40)).toBase58();
+// Generic decode: read field_count, then loop key/type_tag/value — works for
+// any event, since the wire format carries its own shape.
+const fieldCount = payloadBytes.readUInt8(0);
+let o = 1;
+const payload: Record<string, unknown> = {};
+for (let i = 0; i < fieldCount; i++) {
+  const keyLen = payloadBytes.readUInt8(o); o += 1;
+  const key = payloadBytes.subarray(o, o + keyLen).toString("utf8"); o += keyLen;
+  const typeTag = payloadBytes.readUInt8(o); o += 1;
+  // ...switch on typeTag to read the right width; see full example in tests/oculi_workspace.ts
+}
 ```
+
+See [`tests/oculi_workspace.ts`](./tests/oculi_workspace.ts) for a complete, working decoder covering every type tag.
 
 The `LogLevel` discriminants are stable: `Trace=0`, `Debug=1`, `Info=2`, `Warn=3`, `Error=4`. They are part of the public API and won't change without a major version bump.
 
@@ -132,10 +137,11 @@ The `LogLevel` discriminants are stable: `Trace=0`, `Debug=1`, `Info=2`, `Warn=3
 
 | Export | Kind | Description |
 |--------|------|-------------|
-| `log!` | macro | Core macro; takes a `LogLevel`, an event name, and a payload |
+| `log!` | macro | Core macro; takes a `LogLevel`, an event name, and an inline payload |
 | `log_debug!` / `log_info!` / `log_warn!` / `log_error!` | macros | Level-specific wrappers over `log!` |
 | `LogLevel` | enum | Severity level; `#[repr(u8)]` with stable discriminants |
 | `OculiEvent` | struct | The Anchor event type emitted by every `log!` call |
+| `OculiEncodeValue` | trait | Implemented for each supported field type; encodes one value onto the wire |
 
 Full documentation: **[docs.rs/oculi](https://docs.rs/oculi)**.
 

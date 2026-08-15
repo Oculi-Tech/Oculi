@@ -3,6 +3,101 @@ import { assert } from "chai";
 import { PublicKey, Transaction, TransactionInstruction } from "@solana/web3.js";
 import BN from "bn.js";
 
+/**
+ * Decodes Oculi's self-describing wire format — the payload `log!` builds.
+ * No schema required: field names and type tags are embedded inline.
+ *
+ * Wire format:
+ *   [field_count: u8]
+ *   repeated field_count times:
+ *     [key_len: u8][key: utf8 bytes]
+ *     [type_tag: u8]
+ *     [value: fixed-width bytes, shape depends on type_tag]
+ */
+function decodeOculiPayload(bytes: Buffer): Record<string, unknown> {
+  let offset = 0;
+  const fieldCount = bytes.readUInt8(offset);
+  offset += 1;
+
+  const result: Record<string, unknown> = {};
+
+  for (let i = 0; i < fieldCount; i++) {
+    const keyLen = bytes.readUInt8(offset);
+    offset += 1;
+    const key = bytes.subarray(offset, offset + keyLen).toString("utf-8");
+    offset += keyLen;
+
+    const typeTag = bytes.readUInt8(offset);
+    offset += 1;
+
+    switch (typeTag) {
+      case 0: // u8
+        result[key] = bytes.readUInt8(offset);
+        offset += 1;
+        break;
+      case 1: // u16
+        result[key] = bytes.readUInt16LE(offset);
+        offset += 2;
+        break;
+      case 2: // u32
+        result[key] = bytes.readUInt32LE(offset);
+        offset += 4;
+        break;
+      case 3: // u64 (string, avoids JS precision loss)
+        result[key] = bytes.readBigUInt64LE(offset).toString();
+        offset += 8;
+        break;
+      case 4: {
+        // u128 (string)
+        const lo = bytes.readBigUInt64LE(offset);
+        const hi = bytes.readBigUInt64LE(offset + 8);
+        result[key] = ((hi << 64n) | lo).toString();
+        offset += 16;
+        break;
+      }
+      case 5: // i8
+        result[key] = bytes.readInt8(offset);
+        offset += 1;
+        break;
+      case 6: // i16
+        result[key] = bytes.readInt16LE(offset);
+        offset += 2;
+        break;
+      case 7: // i32
+        result[key] = bytes.readInt32LE(offset);
+        offset += 4;
+        break;
+      case 8: // i64 (string)
+        result[key] = bytes.readBigInt64LE(offset).toString();
+        offset += 8;
+        break;
+      case 9: // bool
+        result[key] = bytes.readUInt8(offset) === 1;
+        offset += 1;
+        break;
+      case 10: {
+        // string
+        const len = bytes.readUInt32LE(offset);
+        offset += 4;
+        result[key] = bytes.subarray(offset, offset + len).toString("utf-8");
+        offset += len;
+        break;
+      }
+      case 11: {
+        // pubkey (base58)
+        const pkBytes = bytes.subarray(offset, offset + 32);
+        result[key] = new PublicKey(pkBytes).toBase58();
+        offset += 32;
+        break;
+      }
+      default:
+        throw new Error(`Unknown Oculi type tag: ${typeTag}`);
+    }
+  }
+
+  return result;
+}
+
 describe("oculi workspace", () => {
   const provider = anchor.AnchorProvider.env();
   anchor.setProvider(provider);
@@ -86,10 +181,11 @@ describe("oculi workspace", () => {
     
     const base64Data = dataLog!.split("Program data: ")[1];
 
-    // Decode the Oculi custom payload
+    // Decode the Oculi event envelope (Anchor/Borsh — unrelated to the
+    // payload's own encoding) then the self-describing payload itself.
     const buffer = Buffer.from(base64Data, "base64");
     let offset = 0;
-    
+
     // Skip the 8-byte discriminator
     offset += 8;
 
@@ -102,38 +198,33 @@ describe("oculi workspace", () => {
     const strLen = buffer.readUInt32LE(offset);
     offset += 4;
 
-    // Read string "swap_executed"
+    // Read the event name string
     const eventName = buffer.subarray(offset, offset + strLen).toString("utf-8");
     offset += strLen;
 
-    // Read data array length
-    const dataLen = buffer.readUInt32LE(offset);
+    // Read payload length (4 bytes LE)
+    const payloadLen = buffer.readUInt32LE(offset);
     offset += 4;
 
-    // Now decode SwapExecuted struct manually (amount: u64 LE, user: 32 bytes)
-    const amountBuf = buffer.subarray(offset, offset + 8);
-    const decodedAmount = new BN(amountBuf, "le").toNumber();
-    offset += 8;
-
-    const pubkeyBuf = buffer.subarray(offset, offset + 32);
-    const decodedUser = new PublicKey(pubkeyBuf).toBase58();
-    offset += 32;
+    // Decode the payload schema-free — no knowledge of the SwapExecuted
+    // struct is used here, only the generic field_count/key/type_tag/value
+    // wire format that `log!` writes for every event.
+    const payloadBytes = buffer.subarray(offset, offset + payloadLen);
+    const payload = decodeOculiPayload(payloadBytes);
 
     const parsedLog = {
       logLevel: levels[logLevelIndex],
       eventName: eventName,
-      data: { 
-        amount: decodedAmount, 
-        user: decodedUser 
-      }
+      payload,
     };
 
     console.log("Decoded Oculi Log:");
     console.log(JSON.stringify(parsedLog, null, 2));
 
     // Assert that the msg being logged matches exactly what was passed in
-    assert.equal(parsedLog.eventName, "swap_executed", "Event name should match");
-    assert.equal(parsedLog.data.amount, amount.toNumber(), "Amount should match");
-    assert.equal(parsedLog.data.user, user.toBase58(), "User should match");
+    assert.equal(parsedLog.eventName, "just log", "Event name should match");
+    assert.equal(payload.amount, amount.toString(), "Amount should match (as string)");
+    assert.equal(payload.user, user.toBase58(), "User should match");
+    assert.equal(payload.str, "hello", "str field should match");
   });
 });

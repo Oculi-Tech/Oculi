@@ -5,21 +5,31 @@
 //! use oculi::{log_trace, log_debug, log_info, log_warn, log_error};
 //! ```
 
-/// Emits a structured [`OculiEvent`](crate::OculiEvent) with a
-/// Borsh-serialized payload.
+/// Emits a structured [`OculiEvent`](crate::OculiEvent) with a self-describing,
+/// low-overhead binary payload — no schema required to decode it off-chain.
+///
+/// # Call syntax
+///
+/// The payload must be written **inline** at the call site, either as a
+/// struct literal or as a bare `{ key: value, ... }` list — this macro
+/// pattern-matches that literal token shape directly; the struct is never
+/// actually constructed, so the payload type needs no derive at all. A
+/// pre-built variable (`log!(level, name, my_payload)`) is **not** accepted.
+/// Field-init shorthand (`{ amount, user }` instead of `{ amount: amount,
+/// user: user }`) works in both forms.
+///
+/// Each value must implement [`OculiEncodeValue`](crate::OculiEncodeValue) —
+/// implemented for `u8/u16/u32/u64/u128`, `i8/i16/i32/i64`, `bool`,
+/// `String`/`&str`, and `Pubkey`. Nested structs, `Vec<T>`, `Option<T>`, and
+/// enums aren't supported yet. Passing an unsupported field type is a
+/// compile error, not a runtime failure — there is no fallible path here.
 ///
 /// # Arguments
 ///
 /// * `$level` — a [`LogLevel`](crate::LogLevel) variant
 /// * `$event_name` — any expression implementing `ToString`; use a string
 ///   literal for zero runtime overhead
-/// * `$payload` — any value implementing `borsh::BorshSerialize`
-///
-/// # Serialization failure
-///
-/// If Borsh serialization of `$payload` fails, a sentinel event with
-/// `event_name = "__oculi_serialization_error"` and an empty payload is
-/// emitted. The failure is observable off-chain without panicking on-chain.
+/// * a struct literal, or `{ $key: $value, ... }` — the fields to encode
 ///
 /// # devnet-only feature
 ///
@@ -34,38 +44,52 @@
 /// use anchor_lang::prelude::*;
 /// use oculi::{log, LogLevel};
 ///
-/// #[derive(AnchorSerialize, AnchorDeserialize)]
 /// struct SwapExecuted { amount: u64 }
 ///
 /// log!(LogLevel::Info, "swap_executed", SwapExecuted { amount: 500 });
 /// ```
 #[macro_export]
 macro_rules! log {
-    ($level:expr, $event_name:expr, $payload:expr) => {{
-        let __result = anchor_lang::prelude::borsh::BorshSerialize::try_to_vec(&$payload);
-        let __event = match __result {
-            Ok(__bytes) => $crate::OculiEvent::new($level, $event_name, __bytes),
-            Err(_) => $crate::OculiEvent::new(
-                $crate::LogLevel::Error,
-                "__oculi_serialization_error",
-                Vec::new(),
-            ),
-        };
+    // Struct-literal call syntax (matches the token shape only — the struct
+    // is never constructed): log!(level, "event", MyStruct { amount, user, fee_bps: 25 });
+    ($level:expr, $event_name:expr, $struct_path:path { $($key:ident $(: $value:expr)?),* $(,)? }) => {{
+        let mut __buf: Vec<u8> = Vec::new();
+        __buf.push([$(stringify!($key)),*].len() as u8);
+        $( $crate::__oculi_encode_field!(__buf, $key $(: $value)?); )*
+        let __event = $crate::OculiEvent::new($level, $event_name, __buf);
+        $crate::__private::emit_event(__event);
+    }};
+
+    // Inline map syntax (no struct name): log!(level, "event", { amount: amount, fee_bps: 25 });
+    ($level:expr, $event_name:expr, { $($key:ident $(: $value:expr)?),* $(,)? }) => {{
+        let mut __buf: Vec<u8> = Vec::new();
+        __buf.push([$(stringify!($key)),*].len() as u8);
+        $( $crate::__oculi_encode_field!(__buf, $key $(: $value)?); )*
+        let __event = $crate::OculiEvent::new($level, $event_name, __buf);
         $crate::__private::emit_event(__event);
     }};
 }
 
-/// Emits an [`OculiEvent`](crate::OculiEvent) at
-/// [`LogLevel::Debug`](crate::LogLevel::Debug).
-///
-/// Use for internal state snapshots that are too verbose for production.
-///
-/// # Example
-///
-/// ```rust,ignore
-/// use oculi::log_debug;
-/// log_debug!("reserves_snapshot", ReservesSnapshot { token_a: 1000, token_b: 2000 });
-/// ```
+/// Writes one `key, type_tag, value` field into the buffer being built by
+/// [`log!`]. Not part of the public API — called only from the `log!`
+/// expansion via `$crate::`.
+#[doc(hidden)]
+#[macro_export]
+macro_rules! __oculi_encode_field {
+    ($buf:ident, $key:ident : $value:expr) => {{
+        let __key_bytes = stringify!($key).as_bytes();
+        $buf.push(__key_bytes.len() as u8);
+        $buf.extend_from_slice(__key_bytes);
+        let __value = &$value;
+        $buf.push($crate::OculiEncodeValue::oculi_type_tag(__value));
+        $crate::OculiEncodeValue::oculi_encode_value(__value, &mut $buf);
+    }};
+    // Field-init shorthand: `key` alone means `key: key`.
+    ($buf:ident, $key:ident) => {
+        $crate::__oculi_encode_field!($buf, $key : $key)
+    };
+}
+
 /// Emits an [`OculiEvent`](crate::OculiEvent) at
 /// [`LogLevel::Trace`](crate::LogLevel::Trace).
 ///
@@ -81,8 +105,8 @@ macro_rules! log {
 /// ```
 #[macro_export]
 macro_rules! log_trace {
-    ($event_name:expr, $payload:expr) => {
-        $crate::log!($crate::LogLevel::Trace, $event_name, $payload)
+    ($event_name:expr, $($rest:tt)*) => {
+        $crate::log!($crate::LogLevel::Trace, $event_name, $($rest)*)
     };
 }
 
@@ -99,8 +123,8 @@ macro_rules! log_trace {
 /// ```
 #[macro_export]
 macro_rules! log_debug {
-    ($event_name:expr, $payload:expr) => {
-        $crate::log!($crate::LogLevel::Debug, $event_name, $payload)
+    ($event_name:expr, $($rest:tt)*) => {
+        $crate::log!($crate::LogLevel::Debug, $event_name, $($rest)*)
     };
 }
 
@@ -117,8 +141,8 @@ macro_rules! log_debug {
 /// ```
 #[macro_export]
 macro_rules! log_info {
-    ($event_name:expr, $payload:expr) => {
-        $crate::log!($crate::LogLevel::Info, $event_name, $payload)
+    ($event_name:expr, $($rest:tt)*) => {
+        $crate::log!($crate::LogLevel::Info, $event_name, $($rest)*)
     };
 }
 
@@ -136,8 +160,8 @@ macro_rules! log_info {
 /// ```
 #[macro_export]
 macro_rules! log_warn {
-    ($event_name:expr, $payload:expr) => {
-        $crate::log!($crate::LogLevel::Warn, $event_name, $payload)
+    ($event_name:expr, $($rest:tt)*) => {
+        $crate::log!($crate::LogLevel::Warn, $event_name, $($rest)*)
     };
 }
 
@@ -156,7 +180,7 @@ macro_rules! log_warn {
 /// ```
 #[macro_export]
 macro_rules! log_error {
-    ($event_name:expr, $payload:expr) => {
-        $crate::log!($crate::LogLevel::Error, $event_name, $payload)
+    ($event_name:expr, $($rest:tt)*) => {
+        $crate::log!($crate::LogLevel::Error, $event_name, $($rest)*)
     };
 }

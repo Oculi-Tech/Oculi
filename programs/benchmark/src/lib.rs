@@ -25,8 +25,7 @@ pub mod sample_program {
         amount: u64,
         user: Pubkey,
     ) -> Result<()> {
-        let event = SwapExecuted { amount, user };
-        log!(LogLevel::Info, "swap_executed", event);
+        log!(LogLevel::Info, "just log", SwapExecuted { amount, user, str: "hello".to_string() });
         Ok(())
     }
 }
@@ -34,8 +33,8 @@ pub mod sample_program {
 #[derive(Accounts)]
 pub struct DoSomething {}
 
-#[derive(AnchorSerialize, AnchorDeserialize)]
 pub struct SwapExecuted {
     pub amount: u64,
     pub user: Pubkey,
+    pub str: String,
 }
