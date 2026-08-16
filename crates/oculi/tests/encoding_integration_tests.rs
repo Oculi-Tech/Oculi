@@ -61,22 +61,30 @@ fn decode_fields(bytes: &[u8]) -> Vec<(String, DecodedValue)> {
                 v
             }
             1 => {
-                let v = DecodedValue::U16(u16::from_le_bytes(bytes[offset..offset + 2].try_into().unwrap()));
+                let v = DecodedValue::U16(u16::from_le_bytes(
+                    bytes[offset..offset + 2].try_into().unwrap(),
+                ));
                 offset += 2;
                 v
             }
             2 => {
-                let v = DecodedValue::U32(u32::from_le_bytes(bytes[offset..offset + 4].try_into().unwrap()));
+                let v = DecodedValue::U32(u32::from_le_bytes(
+                    bytes[offset..offset + 4].try_into().unwrap(),
+                ));
                 offset += 4;
                 v
             }
             3 => {
-                let v = DecodedValue::U64(u64::from_le_bytes(bytes[offset..offset + 8].try_into().unwrap()));
+                let v = DecodedValue::U64(u64::from_le_bytes(
+                    bytes[offset..offset + 8].try_into().unwrap(),
+                ));
                 offset += 8;
                 v
             }
             4 => {
-                let v = DecodedValue::U128(u128::from_le_bytes(bytes[offset..offset + 16].try_into().unwrap()));
+                let v = DecodedValue::U128(u128::from_le_bytes(
+                    bytes[offset..offset + 16].try_into().unwrap(),
+                ));
                 offset += 16;
                 v
             }
@@ -86,17 +94,23 @@ fn decode_fields(bytes: &[u8]) -> Vec<(String, DecodedValue)> {
                 v
             }
             6 => {
-                let v = DecodedValue::I16(i16::from_le_bytes(bytes[offset..offset + 2].try_into().unwrap()));
+                let v = DecodedValue::I16(i16::from_le_bytes(
+                    bytes[offset..offset + 2].try_into().unwrap(),
+                ));
                 offset += 2;
                 v
             }
             7 => {
-                let v = DecodedValue::I32(i32::from_le_bytes(bytes[offset..offset + 4].try_into().unwrap()));
+                let v = DecodedValue::I32(i32::from_le_bytes(
+                    bytes[offset..offset + 4].try_into().unwrap(),
+                ));
                 offset += 4;
                 v
             }
             8 => {
-                let v = DecodedValue::I64(i64::from_le_bytes(bytes[offset..offset + 8].try_into().unwrap()));
+                let v = DecodedValue::I64(i64::from_le_bytes(
+                    bytes[offset..offset + 8].try_into().unwrap(),
+                ));
                 offset += 8;
                 v
             }
@@ -106,7 +120,8 @@ fn decode_fields(bytes: &[u8]) -> Vec<(String, DecodedValue)> {
                 v
             }
             10 => {
-                let len = u32::from_le_bytes(bytes[offset..offset + 4].try_into().unwrap()) as usize;
+                let len =
+                    u32::from_le_bytes(bytes[offset..offset + 4].try_into().unwrap()) as usize;
                 offset += 4;
                 let s = String::from_utf8(bytes[offset..offset + len].to_vec()).unwrap();
                 offset += len;
@@ -159,8 +174,14 @@ fn round_trip_matches_the_swap_executed_shape() {
     // only the bytes.
     let fields = decode_fields(&buf);
     assert_eq!(fields.len(), 2);
-    assert_eq!(fields[0], ("amount".to_string(), DecodedValue::U64(500_000_000)));
-    assert_eq!(fields[1], ("user".to_string(), DecodedValue::Pubkey(user.to_bytes())));
+    assert_eq!(
+        fields[0],
+        ("amount".to_string(), DecodedValue::U64(500_000_000))
+    );
+    assert_eq!(
+        fields[1],
+        ("user".to_string(), DecodedValue::Pubkey(user.to_bytes()))
+    );
 }
 
 #[test]
@@ -211,10 +232,28 @@ fn all_supported_types_round_trip_schema_free() {
     let fields = decode_fields(&buf);
     assert_eq!(fields.len(), 7);
     assert_eq!(fields[0], ("name".to_string(), DecodedValue::Str(name)));
-    assert_eq!(fields[1], ("amount_u64".to_string(), DecodedValue::U64(amount_u64)));
-    assert_eq!(fields[2], ("amount_u128".to_string(), DecodedValue::U128(amount_u128)));
-    assert_eq!(fields[3], ("signed_amount".to_string(), DecodedValue::I64(signed_amount)));
+    assert_eq!(
+        fields[1],
+        ("amount_u64".to_string(), DecodedValue::U64(amount_u64))
+    );
+    assert_eq!(
+        fields[2],
+        ("amount_u128".to_string(), DecodedValue::U128(amount_u128))
+    );
+    assert_eq!(
+        fields[3],
+        (
+            "signed_amount".to_string(),
+            DecodedValue::I64(signed_amount)
+        )
+    );
     assert_eq!(fields[4], ("count".to_string(), DecodedValue::U32(count)));
-    assert_eq!(fields[5], ("fee_bps".to_string(), DecodedValue::U16(fee_bps)));
-    assert_eq!(fields[6], ("is_enabled".to_string(), DecodedValue::Bool(is_enabled)));
+    assert_eq!(
+        fields[5],
+        ("fee_bps".to_string(), DecodedValue::U16(fee_bps))
+    );
+    assert_eq!(
+        fields[6],
+        ("is_enabled".to_string(), DecodedValue::Bool(is_enabled))
+    );
 }
