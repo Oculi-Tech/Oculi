@@ -29,8 +29,8 @@ If you're only changing `crates/oculi`, you don't need the Solana/Anchor toolcha
 ## Setting up locally
 
 ```bash
-git clone https://github.com/Oculi-logs/Oculi.git
-cd Oculi
+git clone https://github.com/Oculi-Tech/oculi.git
+cd oculi
 yarn install
 ```
 
@@ -111,7 +111,7 @@ Notes:
 
 ## Reporting bugs / requesting features
 
-Open an issue at [github.com/Oculi-logs/Oculi/issues](https://github.com/Oculi-logs/Oculi/issues).
+Open an issue at [github.com/Oculi-Tech/oculi/issues](https://github.com/Oculi-Tech/oculi/issues).
 For bugs, include: oculi version, `anchor-lang` version, a minimal repro (ideally a failing
 test), and whether the issue reproduces on localnet, devnet, or both.
 

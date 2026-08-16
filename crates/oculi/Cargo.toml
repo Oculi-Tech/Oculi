@@ -1,11 +1,11 @@
 [package]
 name = "oculi"
-version = "1.0.0"
+version = "1.0.1"
 edition = "2021"
 rust-version = "1.75"
 description = "Structured, self-describing Anchor events as a drop-in replacement for msg! in Solana programs."
 license = "MIT"
-repository = "https://github.com/Oculi-logs/Oculi"
+repository = "https://github.com/Oculi-Tech/oculi"
 documentation = "https://docs.rs/oculi"
 keywords = ["solana", "anchor", "logging", "compute"]
 categories = ["development-tools::debugging", "wasm"]

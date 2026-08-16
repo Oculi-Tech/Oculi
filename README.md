@@ -19,7 +19,7 @@ The event lands as a `Program data:` log in the transaction metadata. No string 
 
 ```toml
 [dependencies]
-oculi = "0.2"
+oculi = "1.0"
 anchor-lang = "0.30"
 ```
 
@@ -76,10 +76,10 @@ Enable the `devnet-only` feature in your mainnet build and every `log!` — incl
 
 ```toml
 # mainnet / production
-oculi = { version = "0.2", features = ["devnet-only"] }
+oculi = { version = "1.0", features = ["devnet-only"] }
 
 # devnet / test — logging active
-oculi = "0.2"
+oculi = "1.0"
 ```
 
 | Feature | Default | Effect |
@@ -147,7 +147,7 @@ Full documentation: **[docs.rs/oculi](https://docs.rs/oculi)**.
 
 ## Contributing
 
-Issues and PRs welcome at [github.com/Oculi-logs/Oculi](https://github.com/Oculi-logs/Oculi). See [CONTRIBUTING.md](./CONTRIBUTING.md) for local setup, how to run tests/benchmarks/the example program, and PR guidelines.
+Issues and PRs welcome at [github.com/Oculi-Tech/oculi](https://github.com/Oculi-Tech/oculi). See [CONTRIBUTING.md](./CONTRIBUTING.md) for local setup, how to run tests/benchmarks/the example program, and PR guidelines.
 
 ## License
 
